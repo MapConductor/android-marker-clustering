@@ -35,6 +35,11 @@ internal class ClusterRenderState {
     private var lastZoomKey: Int? = null
     private var clusteringTurn = 0
 
+    // 最後に描き終えた計画のズーム。[lastZoomKey] は再クラスタの入口で進むので、
+    // その回が描く前に打ち切られると「ズームは変わっていない」と見えてしまう。
+    // カバー範囲が使えるのは、このズームで描き終えているときだけ。
+    private var committedZoomKey: Int? = null
+
     /**
      * ズームが変わったかを見て、変わっていれば周回数を進める。
      *
@@ -43,7 +48,7 @@ internal class ClusterRenderState {
      * 小数第 2 位まででズームを丸めるので、わずかな揺れでは進まない。
      */
     fun updateClusteringTurn(zoom: Double): ZoomChange {
-        val zoomKey = (zoom * ZOOM_KEY_SCALE).roundToInt()
+        val zoomKey = zoomKey(zoom)
         if (lastZoomKey == null) {
             clusteringTurn = 1
             lastZoomKey = zoomKey
@@ -56,6 +61,15 @@ internal class ClusterRenderState {
         }
         return ZoomChange(turn = clusteringTurn, zoomChanged = zoomChanged)
     }
+
+    /**
+     * このズームの計画を描き終えているか。カバー範囲による早期終了の条件。
+     *
+     * ズームの変わった再クラスタが描く前に追い越されると、次の回は
+     * 「ズームは変わっていない」と判断する。前のズームのカバー範囲は広いので
+     * ビューポートが収まり、ここを見ないと何も描かずに終わってしまう。
+     */
+    fun isCommittedAt(zoom: Double): Boolean = committedZoomKey == zoomKey(zoom)
 
     /** [ClusterPlanner] に渡す形で取り出す。 */
     fun toPlanCache(): ClusterPlanCache =
@@ -78,6 +92,7 @@ internal class ClusterRenderState {
         coverageBounds = if (plan.coverageBounds.isEmpty) null else plan.coverageBounds
         sourceFingerprints = plan.sourceFingerprints
         renderCameraPosition = cameraPosition
+        committedZoomKey = zoomKey(cameraPosition.zoom)
         this.sourceStateVersion = sourceStateVersion
     }
 
@@ -90,8 +105,11 @@ internal class ClusterRenderState {
         sourceFingerprints = emptyMap()
         renderCameraPosition = null
         lastZoomKey = null
+        committedZoomKey = null
         clusteringTurn = 0
     }
+
+    private fun zoomKey(zoom: Double): Int = (zoom * ZOOM_KEY_SCALE).roundToInt()
 
     companion object {
         private const val ZOOM_KEY_SCALE: Double = 100.0

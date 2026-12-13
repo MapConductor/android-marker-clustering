@@ -271,9 +271,10 @@ class MarkerClusterStrategy(
             spiderfy.invalidateAndCollapse(renderer)
 
             val covered =
-                renderState.coverageBounds?.let {
-                    components.geometry.containsBounds(it, expandedBounds)
-                } ?: false
+                renderState.isCommittedAt(zoom) &&
+                    renderState.coverageBounds?.let {
+                        components.geometry.containsBounds(it, expandedBounds)
+                    } ?: false
             if (!forced && !zoomChange.zoomChanged && covered && stableSource) {
                 renderState.renderCameraPosition = cameraPosition
                 return@withPermit
