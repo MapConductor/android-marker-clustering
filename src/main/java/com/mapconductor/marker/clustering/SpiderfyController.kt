@@ -1,6 +1,7 @@
 package com.mapconductor.marker.clustering
 
 import androidx.compose.ui.geometry.Offset
+import com.mapconductor.core.ResourceProvider
 import com.mapconductor.core.features.GeoPoint
 import com.mapconductor.core.map.MapCameraPosition
 import com.mapconductor.core.marker.BitmapIcon
@@ -47,7 +48,9 @@ internal class SpiderfyController(
     private val scope: CoroutineScope,
     /** これ以上のズームでのみ有効。null なら機能そのものを使わない。 */
     private val minZoom: Double?,
+    /** 扇のマーカーの直径（dp。iOS の point、Flutter の論理ピクセルと同じ単位）。 */
     private val markerSizePx: Double,
+    /** 扇のマーカー間の余白（dp）。 */
     private val markerMarginPx: Double,
     /** 開く前に呼ばれ、これが返るまで描画を待つ（アイコンの先読み用）。 */
     private val prepareExpand: (suspend (List<MarkerState>) -> Unit)?,
@@ -106,12 +109,15 @@ internal class SpiderfyController(
         }
         val centerPx = holder.toScreenOffset(centerGeo) ?: return false
 
+        // 大きさは dp で受け取る。画面座標（holder.toScreenOffset）は物理ピクセルなので
+        // ここで揃える。換算しないと高密度の端末ほど扇が小さく潰れる（Pixel 5a で 1/2.75）。
+        val density = ResourceProvider.getDensity().toDouble()
         val offsets =
             layout.compute(
                 count = members.size,
-                markerSizePx = markerSizePx,
-                marginPx = markerMarginPx,
-                obstacles = collectObstacles(renderer, centerPx),
+                markerSizePx = markerSizePx * density,
+                marginPx = markerMarginPx * density,
+                obstacles = collectObstacles(renderer, centerPx, density),
             )
         val currentToken = token.incrementAndGet()
         scope.launch {
@@ -139,6 +145,7 @@ internal class SpiderfyController(
     private fun collectObstacles(
         renderer: MarkerOverlayRendererInterface<Any>,
         centerPx: Offset,
+        density: Double,
     ): List<Offset> {
         val holder = renderer.holder
         val obstacles = mutableListOf<Offset>()
@@ -148,10 +155,10 @@ internal class SpiderfyController(
             val relY = px.y - centerPx.y
             val distance = hypot(relX.toDouble(), relY.toDouble())
             // クリックしたクラスタ自身と、遠すぎるものを無視する。
-            if (distance < SELF_DISTANCE_PX || distance > OBSTACLE_MAX_DISTANCE_PX) return@forEach
+            if (distance < SELF_DISTANCE_DP * density || distance > OBSTACLE_MAX_DISTANCE_DP * density) return@forEach
             obstacles.add(Offset(relX, relY))
         }
-        obstacles.add(Offset(0f, -(markerSizePx / 2.0).roundToInt().toFloat()))
+        obstacles.add(Offset(0f, -(markerSizePx * density / 2.0).roundToInt().toFloat()))
         return obstacles
     }
 
@@ -273,7 +280,7 @@ internal class SpiderfyController(
         private const val CLONE_ID_PREFIX: String = "spider_"
         private const val LEG_ID_PREFIX: String = "spiderleg_"
         private const val CLONE_Z_INDEX: Int = 2000
-        private const val SELF_DISTANCE_PX: Double = 2.0
-        private const val OBSTACLE_MAX_DISTANCE_PX: Double = 300.0
+        private const val SELF_DISTANCE_DP: Double = 2.0
+        private const val OBSTACLE_MAX_DISTANCE_DP: Double = 300.0
     }
 }

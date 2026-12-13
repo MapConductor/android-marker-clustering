@@ -53,6 +53,9 @@ import kotlinx.coroutines.sync.withPermit
  *   ズームでは [onClusterClick] へ落ちる。null で無効。
  * @param onSpiderfyChange 扇が開いた(true)／閉じた(false)ときに呼ばれる。別の
  *   クラスタをクリックしたときに吹き出しを閉じる、といった用途。メインスレッド。
+ * @param spiderfyMarkerSizePx 扇に開いたマーカーの直径。名前は Px だが単位は dp
+ *   （iOS の point、Flutter の論理ピクセルと同じ）で、端末の密度に合わせて換算する。
+ * @param spiderfyMarkerMarginPx 扇に開いたマーカー間の余白。単位は dp。
  */
 class MarkerClusterStrategy(
     clusterRadiusPx: Double = DEFAULT_CLUSTER_RADIUS_PX,
