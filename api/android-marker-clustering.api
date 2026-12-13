@@ -238,6 +238,7 @@ public final class com.mapconductor.marker.clustering.ClusterRenderState {
   public final com.mapconductor.core.map.MapCameraPosition getRenderCameraPosition();
   public final void setRenderCameraPosition(com.mapconductor.core.map.MapCameraPosition);
   public final com.mapconductor.marker.clustering.ZoomChange updateClusteringTurn(double);
+  public final boolean isCommittedAt(double);
   public final com.mapconductor.marker.clustering.ClusterPlanCache toPlanCache();
   public final void commit(com.mapconductor.marker.clustering.ClusterPlan, com.mapconductor.core.map.MapCameraPosition, long);
   public final void reset();
