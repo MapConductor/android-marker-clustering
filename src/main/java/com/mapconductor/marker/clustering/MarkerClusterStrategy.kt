@@ -322,14 +322,22 @@ class MarkerClusterStrategy(
             // 凸包ポリゴンの更新をアニメーション開始前に確定させる
             // （ポリゴンの描画とマーカーのアニメーションを競合させないため）。
             onBeforeAnimation?.invoke(debugInfos)
-            components.markerRenderer.updateRenderedMarkers(
-                desiredStates = desiredMarkerStates,
-                renderer = renderer,
-                token = token,
-                animateTransitions = animateTransitions,
-                previousClusterMemberCenters = previousClusterMemberCenters,
-                nextClusterMemberCenters = plan.clusterMemberCenters,
-            )
+            val rendered =
+                components.markerRenderer.updateRenderedMarkers(
+                    desiredStates = desiredMarkerStates,
+                    renderer = renderer,
+                    token = token,
+                    animateTransitions = animateTransitions,
+                    previousClusterMemberCenters = previousClusterMemberCenters,
+                    nextClusterMemberCenters = plan.clusterMemberCenters,
+                )
+            // 追い越されて途中で止まった回は、置いたマーカーを取り下げているので
+            // 画面は計画どおりでない。ここで記録すると、次の回が「範囲も計画も
+            // 描き終えている」と判断して何もせず、地図が空のまま残る。
+            if (!rendered) {
+                forceNextRender.set(true)
+                return@withPermit
+            }
             renderState.commit(plan, cameraPosition, sourceStateVersionSnapshot)
         }
     }

@@ -31,6 +31,11 @@ internal class ClusterMarkerRenderer(
     /** 呼び出し時のトークンがまだ最新か。古くなったら描画を打ち切る。 */
     private val isCurrent: (Long) -> Boolean,
 ) {
+    /**
+     * @return 描き終えたとき true。新しいカメラ更新に追い越されて途中で
+     *   止めたときは false。false の回は画面が計画どおりになっていないので、
+     *   呼び出し側はこの計画を描き終えたものとして記録してはいけない。
+     */
     suspend fun updateRenderedMarkers(
         desiredStates: List<MarkerState>,
         renderer: MarkerOverlayRendererInterface<Any>,
@@ -38,7 +43,7 @@ internal class ClusterMarkerRenderer(
         animateTransitions: Boolean,
         previousClusterMemberCenters: Map<String, GeoPoint>,
         nextClusterMemberCenters: Map<String, GeoPoint>,
-    ) {
+    ): Boolean {
         val desiredById = desiredStates.associateBy { it.id }
         val animateZoom = animateTransitions && zoomAnimationDurationMillis > 0L
 
@@ -85,11 +90,11 @@ internal class ClusterMarkerRenderer(
         }
 
         if (!animateZoom || (animatedRemoveEntries.isEmpty() && animatedAddEntries.isEmpty())) {
-            return
+            return true
         }
-        if (!isCurrent(token)) return
+        if (!isCurrent(token)) return false
 
-        runTransitionAnimation(animatedAddEntries, animatedRemoveEntries, renderer, token)
+        return runTransitionAnimation(animatedAddEntries, animatedRemoveEntries, renderer, token)
     }
 
     /**
@@ -222,13 +227,15 @@ internal class ClusterMarkerRenderer(
      *
      * 追い越されて途中で止まった場合は、出発点に置いたばかりのマーカーを
      * 取り下げる（放置すると出発点に取り残される）。
+     *
+     * @return 最後まで再生できたとき true。
      */
     private suspend fun runTransitionAnimation(
         animatedAddEntries: List<AnimatedAdd>,
         animatedRemoveEntries: List<AnimatedRemove>,
         renderer: MarkerOverlayRendererInterface<Any>,
         token: Long,
-    ) {
+    ): Boolean {
         val animatedStartEntities =
             if (animatedAddEntries.isNotEmpty()) {
                 val animatedStartStates =
@@ -273,6 +280,7 @@ internal class ClusterMarkerRenderer(
         if (!completed && animatedStartEntities.isNotEmpty()) {
             removeIfStillRendered(animatedStartEntities, renderer)
         }
+        return completed
     }
 
     private suspend fun removeIfStillRendered(
